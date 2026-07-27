@@ -1,0 +1,206 @@
+.set SYS_GETTIME, 113
+.set sec, 1
+.set min, 60
+.set hour, 3600
+.set day, 86400
+.set week, 604800
+.set month, 2592000
+
+.set ms, 1000000
+.set mcs, 1000
+.macro tact num
+    .if \num <= 64
+        .rep \num
+            sub x0, x0, #0
+        .endr
+    .else
+  
+        str x0, [sp, #-16]!
+        mov  x0, #((\num) & 0xFFFF)
+        movk x0, #(((\num) >> 16) & 0xFFFF), lsl #16
+        movk x0, #(((\num) >> 32) & 0xFFFF), lsl #32
+        movk x0, #(((\num) >> 48) & 0xFFFF), lsl #48
+    1:
+        yield 
+        subs x0, x0, #1
+        bne 1b          
+        ldr x0, [sp], #16
+    .endif
+.endm
+.macro time.sleep.year sec
+    .pushsection .rodata
+    .balign 32
+    sleep_peremenaya_in_num_\@: 
+        .quad \sec * year
+        .quad 0
+    .popsection
+    adr x0, sleep_peremenaya_in_num_\@
+    mov x1, #0
+    mov x8, #101
+    run
+.endm
+.macro time.sleep.min sec
+    .pushsection .rodata
+    .balign 32
+    sleep_peremenaya_in_num_\@: 
+        .quad \sec * 60
+        .quad 0
+    .popsection
+    adr x0, sleep_peremenaya_in_num_\@
+    mov x1, #0
+    mov x8, #101
+    run
+.endm
+.macro time.sleep.sec sec
+    .pushsection .rodata
+    .balign 32
+    sleep_peremenaya_in_num_\@: 
+        .quad \sec * 1
+        .quad 0
+    .popsection
+    adr x0, sleep_peremenaya_in_num_\@
+    mov x1, #0
+    mov x8, #101
+    run
+.endm
+.macro time.sleep.hour sec
+    .pushsection .rodata
+    .balign 32
+    sleep_peremenaya_in_num_\@: 
+        .quad \sec * 60 * 60
+        .quad 0
+    .popsection
+    adr x0, sleep_peremenaya_in_num_\@
+    mov x1, #0
+    mov x8, #101
+    run
+.endm
+.macro time.sleep.day sec
+    .pushsection .rodata
+    .balign 32
+    sleep_peremenaya_in_num_\@: 
+        .quad \sec * day
+        .quad 0
+    .popsection
+    adr x0, sleep_peremenaya_in_num_\@
+    mov x1, #0
+    mov x8, #101
+    run
+.endm
+.macro time.sleep.week sec
+    .pushsection .rodata
+    .balign 32
+    sleep_peremenaya_in_num_\@: 
+        .quad \sec * week
+        .quad 0
+    .popsection
+    adr x0, sleep_peremenaya_in_num_\@
+    mov x1, #0
+    mov x8, #101
+    run
+.endm
+.macro time.sleep.month sec
+    .pushsection .rodata
+    .balign 32
+    sleep_peremenaya_in_num_\@: 
+        .quad \sec * month
+        .quad 0
+    .popsection
+    adr x0, sleep_peremenaya_in_num_\@
+    mov x1, #0
+    mov x8, #101
+    run
+.endm
+.macro time.sleep.ms ms
+    .pushsection .rodata
+    .balign 8
+    sleep_peremenaya_in_num_\@: 
+        .quad \ms / 1000                    
+        .quad (\ms % 1000) * 1000000        
+    .popsection
+    adr x0, sleep_peremenaya_in_num_\@
+    mov x1, #0                          
+    mov x8, #101                          
+    svc #0
+.endm
+.macro time.now reg, what=sec
+    save
+    allom x9, 16
+    mov x0, #0
+    mov x1, x9
+    mov x8, #228
+    svc #0
+    ldr x9, [x9]
+
+    .ifc \what, sec
+        mov x10, #60
+        udiv x11, x9, x10
+        msub \reg, x11, x10, x9
+    .endif
+    .ifc \what, min
+        mov x10, #60
+        udiv x11, x9, x10
+        udiv x12, x11, x10
+        msub \reg, x12, x10, x11
+    .endif
+    .ifc \what, hour
+        mov x10, #60
+        udiv x11, x9, x10
+        udiv x12, x11, x10
+        mov x10, #24
+        udiv x13, x12, x10
+        msub \reg, x13, x10, x12
+    .endif
+    .ifc \what, day
+        mov x10, #60
+        udiv x11, x9, x10
+        udiv x12, x11, x10
+        mov x10, #24
+        udiv x13, x12, x10
+        mov x10, #7
+        udiv x14, x13, x10
+        msub \reg, x14, x10, x13
+    .endif
+    .ifc \what, month
+        mov x10, #60
+        udiv x11, x9, x10
+        udiv x12, x11, x10
+        mov x10, #24
+        udiv x13, x12, x10
+        mov x10, #30
+        udiv x14, x13, x10
+        udiv x15, x14, x10
+        msub \reg, x15, x10, x14
+    .endif
+    .ifc \what, year
+        mov x10, #60
+        udiv x11, x9, x10
+        udiv x12, x11, x10
+        mov x10, #24
+        udiv x13, x12, x10
+        mov x10, #365
+        udiv \reg, x13, x10
+    .endif
+    restore
+.endm
+.macro time.sleep time, type
+    .pushsection .rodata
+    .align 8
+    .ifc \type, ms
+        time_sleep_sec_\@:  .quad 0
+                            .quad \time * \type
+    .else
+    .ifc \type, mcs
+        time_sleep_sec_\@:  .quad 0
+                            .quad \time * \type
+    .else
+        time_sleep_sec_\@:  .quad \time * \type
+                            .quad 0
+    .endif
+    .endif
+    .popsection
+    aadrp x0, time_sleep_sec_\@
+    mov x1, #0
+    mov x8, #101
+    svc #0
+.endm

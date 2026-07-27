@@ -1,0 +1,66 @@
+.macro add.128 dst, a, b
+    push x9, x10
+    push x11, x12
+    mov x9, \a\().d[0]
+    mov x10, \a\().d[1]
+    mov x11, \b\().d[0]
+    mov x12, \b\().d[1]
+
+    adds x9, x9, x11
+    adc  x10, x10, x12
+
+    mov \dst\().d[0], x9
+    mov \dst\().d[1], x10
+    pop x12, x11
+    pop x10, x9
+.endm
+.macro movq reg, low, big=#0
+    push1 x9
+    mov x9, \low
+    mov \reg\().d[0], x9
+    mov x9, \big
+    mov \reg\().d[1], x9
+    pop1 x9
+.endm
+.macro mulq dst, a, b
+    push x9, x10
+    push x11, x12
+    push x13, x14
+
+    mov x9, \a\().d[0]     
+    mov x10, \a\().d[1]    
+    mov x11, \b\().d[0]   
+    mov x12, \b\().d[1]   
+    mul x13, x9, x11      
+    umulh x14, x9, x11      
+    mul x9, x9, x12
+    add x14, x14, x9          
+    mul x9, x10, x11l
+    add x14, x14, x9        
+    mov \dst\().d[0], x13
+    mov \dst\().d[1], x14
+    
+    pop x13, x14
+    pop x11, x12
+    pop x9, x10
+.endm
+.macro mulq.imm dst, a, imm
+    push x9, x10
+    push x13, x14
+
+    mov x9, \a\().d[0]
+    mov x10, \a\().d[1]
+
+    mul x13, x9, \imm
+    umulh x14, x9, \imm
+
+    mov x9, x10
+    mul x9, x9, \imm
+    add x14, x14, x9
+
+    mov \dst\().d[0], x13
+    mov \dst\().d[1], x14
+
+    pop x13, x14
+    pop x9, x10
+.endm

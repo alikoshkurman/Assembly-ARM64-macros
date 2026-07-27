@@ -1,0 +1,183 @@
+.set read,  0 
+.set write,  1 | 64
+.set creat,   64
+.set trunc,   512 
+.set append,  1025
+
+.set ar, (4 << 6)
+.set aw, (2 << 6)
+.set ax, (1 << 6)
+
+.equ SEEK_SET,  0
+.equ SEEK_CUR,  1
+.equ SEEK_END,  2
+.equ SEEK_DATA, 3
+.equ SEEK_HOLE, 4
+
+.set gr, (4 << 3)
+.set gw, (2 << 3)
+.set gx, (1 << 3)
+.set otr, 4
+.set otw, 2
+.set otx, 1
+
+.macro file.remove path, fd=#-100
+    .pushsection .rodata
+    1\@:  .asciz "\path"  
+    .popsection
+    mov x0, \fd
+    adrp x1, 1\@\()b
+    add x1, x1, :lo12:1\@\()b
+    mov x2, #0 
+    mov x8, #35
+    svc #0
+.endm
+
+.macro file.open reg, path, flags=write, mode=#0760, desc=#-100
+    .pushsection .rodata
+    __fpath_\@: .asciz "\path"
+    .popsection
+    str x1, [sp, #-16]!
+    stp x2, x8, [sp, #-32]!
+    mov x0, \desc
+    adr x1, __fpath_\@
+    mov x2, \flags
+    mov x3, \mode
+    mov x8, #56
+    svc #0
+    ldp x8, x2, [sp], #32
+    ldr x1, [sp], #16
+    save.reg x0, \reg
+.endm
+
+.macro file.read.debug file
+    .pushsection .rodata
+    1\@: .asciz "\file"
+    .popsection
+
+    mov x0, #-100
+    adrp x1, 1\@
+    add x1, x1, :lo12:1\@
+    mov x2, #0
+    mov x3, #0
+    mov x8, #56
+    svc #0
+    mov x9, x0
+
+    mov x8, #93
+    mov x0, x9
+    svc #0
+.endm
+.macro file.create.null name, m
+    file.open clientjskshshzjzjsgsjdhg26373845386383r6udgdjdgdvfkdfdnd\@, "\name", creat, \m
+    file.close clientjskshshzjzjsgsjdhg26373845386383r6udgdjdgdvfkdfdnd\@
+.endm
+.macro file.read file, name, size=all, len=xzr
+    .pushsection .bss
+    \name: .quad 0
+    .popsection
+
+    .pushsection .rodata
+    __frp_\@: .asciz "\file"
+    .popsection
+
+    stp x0, x1, [sp, #-16]!
+    stp x2, x3, [sp, #-16]!
+    stp x8, x9, [sp, #-16]!
+    stp x10, x11, [sp, #-16]!
+
+    mov x0, #-100
+    adrp x1, __frp_\@
+    add x1, x1, :lo12:__frp_\@
+    mov x2, #0
+    mov x3, #0
+    mov x8, #56
+    svc #0
+    mov x9, x0
+
+    .ifc \size, all
+        mov x0, x9
+        mov x1, #0
+        mov x2, #SEEK_END
+        mov x8, #62
+        svc #0
+        mov x10, x0
+
+        mov x0, x9
+        mov x1, #0
+        mov x2, #SEEK_SET
+        mov x8, #62
+        svc #0
+
+        mov x0, #0
+        mov x1, x10
+        mov x2, #3
+        mov x3, #34
+        mov x4, #-1
+        mov x5, #0
+        mov x8, #222
+        svc #0
+
+        adrp x1, \name
+        add x1, x1, :lo12:\name
+        str x0, [x1]
+
+        mov x1, x0
+        mov x2, x10
+    .else
+        adrp x1, \name
+        add x1, x1, :lo12:\name
+        str x1, [x1]
+        mov x2, #\size
+    .endif
+
+    mov x0, x9
+    mov x8, #63
+    svc #0
+    mov x11, x0
+
+    mov x0, x9
+    mov x8, #57
+    svc #0
+
+    .ifnc \len, xzr
+        mov \len, x11
+    .endif
+
+    ldp x10, x11, [sp], #16
+    ldp x8, x9, [sp], #16
+    ldp x2, x3, [sp], #16
+    ldp x0, x1, [sp], #16
+.endm
+.macro file.write txt, reg
+    .pushsection .rodata
+    txt_for_filewrite_\@: .ascii "\txt" // if you read that for " " you need \042 txt... \042
+    2: 
+    .popsection
+    stp x0, x1, [sp, #-32]!
+    stp x2, x8, [sp, #-32]!
+    load.reg x2, \reg
+    mov x0, x2
+    adrp x1, txt_for_filewrite_\@
+    add x1, x1, :lo12:txt_for_filewrite_\@
+    mov x2, #(2b - txt_for_filewrite_\@)
+    mov x8, #64
+    svc #0
+    ldp x8, x2, [sp], #32
+    ldp x1, x0, [sp], #32
+.endm
+.macro file.close reg
+    str x8, [sp, #-16]!
+    load.reg x0, \reg
+    mov x0, \reg
+    mov x8, #57
+    svc #0
+    ldr x8, [sp], #16
+.endm
+.macro trunc.file file
+    str x2, [sp, #-16]!
+    file.open x2, \file, trunc 
+    file.close x2
+    ldr x2, [sp], #16
+.endm
+

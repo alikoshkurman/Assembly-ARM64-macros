@@ -1,0 +1,278 @@
+.macro str.def name, val
+    .pushsection .data
+    \name\(): .asciz "\val"
+    \name\()_end:
+    .popsection
+.endm
+
+.macro zer regs:vararg
+    .irp r, \regs
+        mov \r, xzr
+    .endr
+.endm
+.macro ifsa reg, reg_len, name_var, label, label1
+    stp x10, x11, [sp, #-32]!
+    stp x12, x13, [sp, #-32]!
+    stp x14, x15, [sp, #-32]!
+
+    mov x10, \reg          
+    mov x11, \reg_len      
+    
+    adrp x12, \name_var
+    add x12, x12, :lo12:\name_var
+
+    lsr x13, x11, #3       
+    cbz x13, .Ltail\@     
+.endm
+.macro str.buf name, size
+    .pushsection .bss
+    .align 4
+    \name\(): .skip \size
+    .popsection
+.endm
+
+.macro str.len src, dst
+    mov \dst, #0
+    push1 x10
+    adr  x10, \src
+1:
+    ldrb w11, [x10, \dst]
+    cbz  w11, 2f
+    add  \dst, \dst, #1
+    b    1b
+2:
+    pop1 x10
+.endm
+
+.macro str.copy dst, src
+    push x9, x10
+    mov  x9, \src
+    mov  x10, \dst
+1:
+    ldrb w11, [x9], #1
+    strb w11, [x10], #1
+    cbz  w11, 2f
+    b    1b
+2:
+    pop x9, x10
+.endm
+
+.macro str.cmp s1, s2, dst
+    push x9, x10
+    mov  x9, \s1
+    mov  x10, \s2
+1:
+    ldrb w11, [x9], #1
+    ldrb w12, [x10], #1
+    cmp  w11, w12
+    b.ne 2f
+    cbz  w11, 3f
+    b    1b
+2:
+    sub  w11, w11, w12
+    mov  \dst, x11
+    b    4f
+3:
+    zer \dst
+4:
+    pop x9, x10
+.endm
+
+.macro str.cat dst, src
+    push x9, x10
+    mov  x9, \dst
+1:
+    ldrb w11, [x9]
+    cbz  w11, 2f
+    inc  x9
+    b    1b
+2:
+    mov  x10, \src
+3:
+    ldrb w11, [x10], #1
+    strb w11, [x9], #1
+    cbz  w11, 4f
+    b    3b
+4:
+    pop x9, x10
+.endm
+
+.macro str.upper ptr
+    push1 x9
+    mov  x9, \ptr
+1:
+    ldrb w11, [x9], #1
+    cbz  w11, 2f
+    cmp  w11, #'a'
+    b.lt 1b
+    cmp  w11, #'z'
+    b.gt 1b
+    bic  w11, w11, #0x20
+    strb w11, [x9, #-1]
+    b    1b
+2:
+    pop1 x9
+.endm
+
+.macro str.lower ptr
+    push1 x9
+    mov  x9, \ptr
+1:
+    ldrb w11, [x9], #1
+    cbz  w11, 2f
+    cmp  w11, #'A'
+    b.lt 1b
+    cmp  w11, #'Z'
+    b.gt 1b
+    orr  w11, w11, #0x20
+    strb w11, [x9, #-1]
+    b    1b
+2:
+    pop1 x9
+.endm
+
+.macro str.trim src
+    push x9, x10
+    push x11, x12
+    adr  x9, \src
+1:
+    ldrb w10, [x9]
+    cmp  w10, #SPACE
+    b.eq 2f
+    cmp  w10, #TAB
+    b.eq 2f
+    b    3f
+2:
+    inc  x9
+    b    1b
+3:
+    adr  x11, \src
+4:
+    ldrb w10, [x9], #1
+    strb w10, [x11], #1
+    cbz  w10, 5f
+    b    4b
+5:
+    pop  x11, x12
+    pop  x9, x10
+.endm
+
+.macro str.find src, needle, dst
+    push x9, x10
+    push x11, x12
+    push x13, x14
+    push1 x15
+    adr  x9, \src
+    mov  \dst, #-1
+1:
+    ldrb w11, [x9]
+    cbz  w11, 5f
+    mov  x12, x9
+    adr  x13, \needle
+2:
+    ldrb w14, [x13], #1
+    cbz  w14, 4f
+    ldrb w15, [x12], #1
+    cmp  w14, w15
+    b.ne 3f
+    b    2b
+3:
+    inc  x9
+    b    1b
+4:
+    adr  x12, \src
+    sub  \dst, x9, x12
+    b    5f
+5:
+    
+    pop  x15, x14
+    pop  x13, x12
+    pop x11, x10
+    pop1 x9
+.endm
+
+.macro str.replace src, from, to
+    push x9, x10
+    push x11, x12
+    adr  x9, \src
+1:
+    ldrb w12, [x9]
+    cbz  w12, 4f
+    mov  x14, x9
+    adr  x15, \from
+2:
+    ldrb w13, [x15], #1
+    cbz  w13, .Lrpf_\@
+    ldrb w12, [x14], #1
+    cmp  w12, w13
+    b.eq 2b
+    b    3f
+.Lrpf_\@:
+    mov  x14, x9
+    adr  x15, \to
+.Lrpc_\@:
+    ldrb w13, [x15], #1
+    cbz  w13, 3f
+    strb w13, [x14], #1
+    b    .Lrpc_\@
+3:
+    inc  x9
+    b    1b
+4:
+    pop  x11, x12
+    pop  x9, x10
+.endm
+.macro ifs adr, str, action
+    .pushsection .rodata
+    __ifs__\@: .asciz "\str"
+    .popsection
+    save
+    aadrp x1, \adr
+    aadrp x2, __ifs__\@
+__ifs_loop\@:
+    ldrb w3, [x1], #1
+    ldrb w4, [x2], #1
+    
+    cbz w3, __ifs_adr_end\@      
+    
+    cbz w4, __ifs_loop_end_end\@ 
+    
+    cmp w3, w4                   
+    beq __ifs_loop\@ 
+    b __ifs_loop_end_end\@  
+__ifs_adr_end\@:
+    cbz w4, __ifs_loop_match\@   
+__ifs_loop_end_end\@:
+    restore
+    .exitm
+__ifs_loop_match\@:
+    restore
+    b \action
+.endm
+
+
+
+.macro del.space src
+    // Load part
+    push x0, x1
+    aadrp x0, \src // Text's skeleton
+    aadrp x1, \src // Text's result
+    push1 w2
+1:
+    // Delete loop part
+    
+    ldrb w2, [x0], #1 // Read text's byte
+    cbz w2, 2f // if equal's zero jump to the loop's end (warning!!! Use asciz don't ascii)
+    
+    // If equal's space don't store and jump to the loop's start
+    cmp w2, #32 
+    beq 1b
+    
+    strb w2, [x1], #1 // Store byte and jump to the start
+    b 1b
+2:
+    // End part
+    strb wzr, [x1]
+    pop1 w2
+    pop x1, x0
+.endm

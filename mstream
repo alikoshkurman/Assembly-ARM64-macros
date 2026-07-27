@@ -1,0 +1,247 @@
+.set SYS_MMAP,    222
+.set SYS_MUNMAP,  215
+.set MAP.PRIV, 2
+.set MAP.ANON, 34
+.set PROT.NONE,         0
+.set PROT.READ,         1
+.set PROT.WRITE,        2
+.set PROT.EXEC,         4
+.set PROT.GROWSDOWN,    0x01000000
+.set PROT.GROWSUP,      0x02000000
+.set PROT.RW,           3
+.set PROT.RX,           5
+.set PROT.RWX,          7
+
+.set MAP.SHARED,            1
+.set MAP.PRIVATE,           2
+.set MAP.SHARED.VALIDATE,   3
+.set MAP.FIXED,             16
+.set MAP.ANONYMOUS,         32
+.set MAP.GROWSDOWN,         256
+.set MAP.DENYWRITE,         2048
+.set MAP.EXECUTABLE,        4096
+.set MAP.LOCKED,            8192
+.set MAP.NORESERVE,         16384
+.set MAP.POPULATE,          32768
+.set MAP.NONBLOCK,          65536
+.set MAP.STACK,             131072
+.set MAP.HUGETLB,           262144
+.set MAP.SYNC,              0x80000
+.set MAP.FIXED.NOREPLACE,   0x100000
+.set MAP.ANON.PRIV,         34
+
+.set MADV.NORMAL,       0
+.set MADV.RANDOM,       1
+.set MADV.SEQUENTIAL,   2
+.set MADV.WILLNEED,     3
+.set MADV.DONTNEED,     4
+.set MADV.FREE,         8
+.set MADV.REMOVE,       9
+.set MADV.DONTFORK,     10
+.set MADV.DOFORK,       11
+.set MADV.MERGEABLE,    12
+.set MADV.UNMERGEABLE,  13
+.set MADV.HUGEPAGE,     14
+.set MADV.NOHUGEPAGE,   15
+.set MADV.DONTDUMP,     16
+.set MADV.DODUMP,       17
+.set MADV.WIPEONFORK,   18
+.set MADV.KEEPONFORK,   19
+
+.set MS.ASYNC,          1
+.set MS.INVALIDATE,     2
+.set MS.SYNC,           4
+
+.set MREMAP.MAYMOVE,    1
+.set MREMAP.FIXED,      2
+
+.macro copy src, dst
+    save
+    load.reg x1, \src
+    load.reg x8, \dst
+    mov x0, x1
+    mov x1, x8
+1:
+    ldrb w2, [x0], #1
+    strb w2, [x1], #1
+    cbnz w2, 1b
+    restore
+.endm
+
+.macro make.ro addr, size
+    save
+    load.reg x8, \addr
+    mov x0, x8
+    mov x1, \size
+    mov x2, #1
+    mov x8, #226
+    svc #0
+    restore
+.endm
+.macro make.rw addr, size
+    save
+    load.reg x8, \addr
+    mov x0, x8
+    mov x1, \size
+    mov x2, #3
+    mov x8, #226
+    svc #0
+    restore
+.endm
+.macro make.none addr, size
+    save
+    load.reg x8, \addr
+    mov x0, x8
+    mov x1, \size
+    mov x2, #0
+    mov x8, #226
+    svc #0
+    restore
+.endm
+.macro new reg, size=4096, flags=#3,see=#1, start=#0
+    save
+    push x3, x4
+    push1 x5
+    mov x0, #0
+    mov x1, \size
+    mov x2, \flags
+    mov x3, \see
+    mov x4, xzr
+    mov x5, \start
+    mov x8, #222
+    svc #0
+    save.reg x0, \reg
+    pop x5, x4
+    pop1 x3
+    restore
+    clear \reg, 4096
+.endm
+.macro msync addr, size, some=#4
+    save
+    load.reg x8, \addr
+    mov x0, x8
+    mov x1, \size
+    mov x2, \some
+    mov x8, #227
+    svc #0
+    restore
+.endm
+
+.macro mad.wn addr, size, some=#3
+save
+    load.reg x8, \addr
+    mov x0, \addr
+    mov x1, \size
+    mov x2, \some
+    mov x8, #233
+    svc #0
+    restore
+.endm
+
+.macro mad.dont addr, size, some=#4
+save
+    load.reg x8, \addr
+    mov x0, \addr
+    mov x1, \size
+    mov x2, \some
+    mov x8, #233
+    svc #0
+    restore
+.endm
+.macro mlock addr, size
+save
+load.reg x8, \addr
+    mov x0, \addr
+    mov x1, \size
+    mov x8, #228
+    svc #0
+    restore
+.endm
+.macro munlock addr, size
+save
+load.reg x8, \addr
+    mov x0, \addr
+    mov x1, \size
+    mov x8, #229
+    svc #0
+    restore
+.endm
+.macro delete reg, size
+    save
+    load.reg x8, \reg
+    mov x0, \reg
+    mov x1, \size
+    mov x8, #215
+    svc #0
+    restore
+.endm
+.macro resize reg, old_addr, old_size, new_size
+    save
+    load.reg x8, \old_addr
+    mov x0, \old_addr
+    mov x1, \old_size
+    mov x2, \new_size
+    mov x3, #1
+    mov x8, #216
+    svc #0
+    save.reg x0, \reg
+    restore
+.endm
+.macro new.exec reg, size=4096
+    save
+    push x3, x4
+    push1 x5
+    mov x0, #0
+    mov x1, \size
+    mov x2, #7
+    mov x3, #34
+    mov x4, xzr
+    mov x5, #0
+    mov x8, #222
+    svc #0
+    save.reg x0, \reg
+    pop x5, x4
+    pop1 x3
+    restore
+.endm
+.macro new.clone reg, addr, size
+    save
+    push x3, x4
+    push1 x5
+    mov x0, #0
+    mov x1, \size
+    mov x2, #3
+    mov x3, #34
+    mov x4, xzr
+    mov x5, #0
+    mov x8, #222
+    svc #0
+    save.reg x0, \reg
+    mcopy \addr, \reg, \size
+    pop x5, x4
+    pop1 x3
+    restore
+.endm
+.macro mvalid addr, res_reg
+save
+load.reg x8, \addr
+    mov x0, \addr
+    mov x1, #1
+    mov x2, #0
+    mov x8, #232
+    svc #0
+    mov \res_reg, x0
+    restore
+.endm
+.macro clear addr, size=4096
+save
+load.reg x8, \addr
+    mov x0, \addr
+    mov x1, \size
+1:
+    cbz x1, 2f
+    strb xzr, [x0], #1
+    sub x1, x1, #1
+    b 1b
+2: restore
+.endm

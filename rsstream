@@ -1,0 +1,157 @@
+.macro close.clone arg1, arg2=#0, arg3=#0, arg4=#0
+    save
+    str x3, [sp, #16]
+    load.reg x8, \arg1
+    mov x0, x8
+    mov x1, \arg2
+    mov x2, \arg3
+    mov x3, \arg4
+    mov x8, #260
+    svc #0
+    ldr x3, [sp], #16
+    restore
+.endm
+.set cut.mem, 0x00010000
+.macro clone name, arg1=#0, arg2=#0, arg3=#0, arg4=#0, arg5=#0
+    save 
+    stp x4, x3, [sp, #-32]!
+    mov x0, \arg1
+    mov x1, \arg2
+    mov x2, \arg3
+    mov x3, \arg4
+    mov x4, \arg5
+    mov x8, #220
+    svc #0
+    save.reg x0, \name
+    ldp x3, x4, [sp], #32
+    restore
+.endm
+
+.macro hepler name, func, arg1=#0, arg2=#0, arg3=#0, arg4=#0, arg5=#0
+    save 
+    stp x4, x3, [sp, #-32]!
+    mov x0, \arg1
+    mov x1, \arg2
+    mov x2, \arg3
+    mov x3, \arg4
+    mov x4, \arg5
+    mov x8, #220
+    svc #0
+    save.reg x0, \name
+    
+    cbnz x0, __parent_\@
+    
+    ldp x3, x4, [sp], #32
+    restore
+    b \func
+    
+__parent_\@:
+    ldp x3, x4, [sp], #32
+    restore
+    
+.endm
+
+.macro async name, func, arg2=#0, arg3=#0, arg4=#0, arg5=#0
+    save 
+    stp x4, x3, [sp, #-32]!
+    mov x0, #0x11
+    mov x1, \arg2
+    mov x2, \arg3
+    mov x3, \arg4
+    mov x4, \arg5
+    mov x8, #220
+    svc #0
+    save.reg x0, \name
+    
+    cbnz x0, __parent_\@
+    
+    ldp x3, x4, [sp], #32
+    restore
+    b \func
+    
+__parent_\@:
+    ldp x3, x4, [sp], #32
+    restore
+    
+.endm
+
+.macro execute txt, txt2, txt3
+    str x19, [sp, #-16]!
+
+    clone x0, #17
+    mov x19, x0
+    
+    cmp x19, #0
+    bne parent\@
+    
+    .pushsection .rodata
+    .balign 8
+    a\@\(): .asciz "\txt"
+    b\@\(): .asciz "\txt2"            
+    c\@\(): .asciz "\txt3"
+
+    .balign 8
+    d\@\():     
+        .quad a\@
+        .quad b\@
+        .quad c\@
+        .quad 0 
+    .popsection
+    
+    adrp x0, a\@\()
+    add x0, x0, :lo12:a\@\()
+    
+    adrp x1, d\@
+    add x1, x1, :lo12:d\@\()
+    mov x2, #0
+    mov x8, #221
+    svc #0
+    
+
+    mov x0, #0
+    mov x8, #93       
+    svc #0
+parent\@:
+    close.clone x19   
+    ldr x19, [sp], #16
+    restore
+.endm
+
+.macro screen.size name
+    .pushsection .bss
+    .align 3
+    \name: .skip 8
+    .popsection
+    save
+    mov x0, #1
+    mov x1, #0x4605
+    aadrp x2, \name
+    mov x8, #29
+    svc #0
+    restore
+.endm
+
+.macro alloc.heap name, size, flag=#0
+    .pushsection .rodata
+    __alloc_len__\@: 
+    .popsection
+    save
+    mov x0, \flag
+    mov x8, #214
+    svc #0
+    
+    add x0, x0, \size
+    mov x8, #214
+    svc #0
+    save.reg x0, \name
+    restore
+.endm
+
+.macro add.heap name, size
+  save
+  load.reg x8, \name
+  add x0, x8, \size
+  mov x8, #214
+  svc #0
+  restore
+.endm

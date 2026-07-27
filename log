@@ -1,0 +1,28 @@
+.macro log.info msg
+    print "\033[92m[INFO] \msg\033[0m"
+.endm
+
+.macro log.warn msg
+    print "\033[33m[WARN] \msg\033[0m"
+.endm
+
+.macro log.error msg
+    print "\033[31m[ERROR] \msg\033[0m"
+.endm
+
+.macro log.ok msg
+    print "\033[32m[OK] \msg\033[0m"
+.endm
+
+.macro log.panic msg
+    print "\033[91m[PANIC] \msg\()!!!\033[0m"
+.endm
+
+.macro log.debug msg
+    print "\033[90m[DBG] \msg\033[0m"
+.endm
+
+.macro raise msg, code
+    print "\033[31m\msg\033[0m"
+    exit \code
+.endm
